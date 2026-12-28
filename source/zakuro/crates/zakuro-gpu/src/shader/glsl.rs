@@ -878,12 +878,13 @@ const EPILOGUE: &str = r#"    if (position.w > 1e-5) {
 mod tests {
     use super::*;
 
-    /// The compute shader that makes a depth buffer out of a color buffer compiles, as it does when the renderer starts.
+    /// The compute shaders that make a depth buffer out of a color buffer and the other way compile, as they do when the renderer needs them.
     #[test]
-    fn the_recast_shader_compiles() {
-        let source = include_str!("../../shaders/recast.comp");
-        if let Err(error) = compile_compute(source, "recast.comp") {
-            panic!("{error}");
+    fn the_recast_shaders_compile() {
+        for (source, name) in [(include_str!("../../shaders/recast.comp"), "recast.comp"), (include_str!("../../shaders/uncast.comp"), "uncast.comp")] {
+            if let Err(error) = compile_compute(source, name) {
+                panic!("{error}");
+            }
         }
     }
 

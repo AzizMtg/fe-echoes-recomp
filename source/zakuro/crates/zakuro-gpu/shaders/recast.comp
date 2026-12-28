@@ -2,7 +2,7 @@
 
 // A depth buffer made out of a color buffer that the GPU drew over some of the same memory, as the bytes of memory would read.
 // Titles use the memory of a color buffer they are done with as a depth buffer, as Fire Emblem Echoes does every frame.
-// The color comes as RGBA8 words in the rows of its image, top first, at the scale it was drawn at.
+// The color comes as RGBA8 words in the rows of its image, top first, at the scale it was drawn at, tiled as the PICA draws or in plain rows.
 // The depth comes the same way, as it was before, for the rows of its image that change: a word for each sample, 24 bits of depth, then the stencil as bytes, four to a word.
 // The bytes of the depth buffer that the color buffer drew take the color's bytes, and the rest keep what the depth buffer had.
 // Each invocation does four samples side by side, so that it writes a whole word of stencil.
@@ -34,6 +34,8 @@ layout(push_constant) uniform Recast {
     // The first row of the depth image that changes, and how many do, at the scale.
     int first_row;
     int rows;
+    // Whether the color buffer is in plain rows rather than tiled, as the bytes that uncast.comp leaves are.
+    int linear;
 } r;
 
 // The pixel of an 8x8 tile at x and y, as the PICA orders them.
@@ -45,13 +47,17 @@ uint morton(uint x, uint y) {
 uint color_byte(uint at, uint sx, uint sy) {
     uint pixel = at >> 2u;
     uint lane = at & 3u;
-    uint tile = pixel >> 6u;
-    uint inside = pixel & 63u;
-    uint tx = (inside & 1u) | ((inside >> 1u) & 2u) | ((inside >> 2u) & 4u);
-    uint ty = ((inside >> 1u) & 1u) | ((inside >> 2u) & 2u) | ((inside >> 3u) & 4u);
-    uint across = uint(r.color_width) / 8u;
-    uint x = (tile % across) * 8u + tx;
-    uint y = (tile / across) * 8u + ty;
+    uint x = pixel % uint(r.color_width);
+    uint y = pixel / uint(r.color_width);
+    if (r.linear == 0) {
+        uint tile = pixel >> 6u;
+        uint inside = pixel & 63u;
+        uint tx = (inside & 1u) | ((inside >> 1u) & 2u) | ((inside >> 2u) & 4u);
+        uint ty = ((inside >> 1u) & 1u) | ((inside >> 2u) & 2u) | ((inside >> 3u) & 4u);
+        uint across = uint(r.color_width) / 8u;
+        x = (tile % across) * 8u + tx;
+        y = (tile / across) * 8u + ty;
+    }
     uint s = uint(r.scale);
     // The rows of the image run the other way from memory.
     uint column = x * s + sx;

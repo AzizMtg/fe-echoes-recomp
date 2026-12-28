@@ -24,8 +24,10 @@ The project is at its start.
 - In a test without a window from a saved state of the 3D scene behind the
   title menu, at 3x on a laptop with an RTX 3050 Ti, the game ran at about 70
   console frames a second, where full speed is 60. Before the changes of
-  `zakuro-0005-gpu-performance.patch`, it ran at 40 to 50. Other scenes have
-  not been measured yet. See Speed below.
+  `zakuro-0005-gpu-performance.patch`, it ran at 40 to 50. The opening anime
+  cutscene ran at about 28 and runs at about 60 to 64 with
+  `zakuro-0006-cutscene-performance.patch`. Battles and the map have not
+  been measured yet. See Speed below.
 - Nobody has played it through yet. Expect bugs.
 - The features of the Awakening project that follow the screens of the game
   (the battle UI styles, the bottom screen over the top screen in battles),
@@ -71,6 +73,12 @@ GPU, without going through the memory of the console. This gives the same
 picture as before at 1x and keeps the detail at higher scales.
 `ZAKURO_GPU_RESHAPE=0` turns it off, to compare.
 
+The anime cutscenes are videos that the game decodes on the CPU of the
+console, and they keep it busy all the time, so the recompiled code has to
+keep up with the whole console. Zakuro runs the long blocks of the video
+decoder as recompiled code even when the scheduler is due soon, where it
+used to run them in its interpreter.
+
 The keyboard, the mouse and most controllers work. The mouse acts as the
 touch screen. Esc opens the menu, with the settings, the cheats and the save
 states.
@@ -99,6 +107,7 @@ git -C zakuro apply ../patches/zakuro-0002-dumps-flagged-encrypted.patch
 git -C zakuro apply ../patches/zakuro-0003-echoes-launcher.patch
 git -C zakuro apply ../patches/zakuro-0004-profiling.patch
 git -C zakuro apply ../patches/zakuro-0005-gpu-performance.patch
+git -C zakuro apply ../patches/zakuro-0006-cutscene-performance.patch
 (cd zakuro && cargo build --release -p zakuro)
 ```
 

@@ -299,6 +299,9 @@ pub const AUDIO_SAMPLE_RATE: f64 = kernel::thread::CPU_CLOCK_HZ as f64 / 8192.0;
 /// how often the scheduler is forced to run even if no thread yields.
 pub const PREEMPT_INTERVAL: u64 = 8192;
 
+/// how far a run of recompiled code can go past its budget to finish a block that does not fit in it, see System::run_recompiled.
+const MOST_PAST_THE_BUDGET: u64 = 1 << 14;
+
 /// how many instruction addresses are kept for fault reports.
 const HISTORY_LENGTH: usize = 64;
 
@@ -643,7 +646,16 @@ impl System {
         let linear_base = self.kernel.linear_base;
         // SAFETY: as in step, until the run is over
         unsafe { self.memory.set_gpu_sync(memory::GpuSync { gpu, linear_base, sync: sync_for_cpu, sync_write: sync_for_cpu_write }) };
-        let (ran, stop) = library.run(&mut self.cpu, &mut self.memory, budget);
+        let (mut ran, mut stop) = library.run(&mut self.cpu, &mut self.memory, budget);
+        // A block that does not fit in what is left of the budget runs whole, a little past where the scheduler wanted to look.
+        // Otherwise the interpreter runs it, up to the next place the code can be entered.
+        // The unrolled code of video decoders has blocks of hundreds of instructions, and Fire Emblem Echoes ran one of 824 in the interpreter about 50 times a frame in its cutscenes.
+        // The budget doubles until the block fits, so the run goes past the limit by less than the block.
+        let mut more = budget;
+        while ran == 0 && matches!(stop, recompiled::Stop::Left) && more < MOST_PAST_THE_BUDGET {
+            more = (more * 2).max(64);
+            (ran, stop) = library.run(&mut self.cpu, &mut self.memory, more);
+        }
         self.memory.clear_gpu_sync();
         self.recompiled_instructions += ran;
         if event.is_some_and(|tick| self.cpu.cycles >= tick) {

@@ -7,7 +7,8 @@ This list separates the code of the project from the code of Zakuro and 3dsrecom
 | File | Lines | What it holds |
 |---|---|---|
 | `zakuro/crates/zakuro-core/src/game_ui.rs` | 227 | The screen data of Awakening. These are the markers that tell its scenes apart, and the rectangles of the battle panels, the battle buttons, the FE3H banners, and the pieces of the title screen and the world map. |
-| `zakuro/crates/zakuro-gpu/shaders/recast.comp` | 103 | The compute shader that makes a depth buffer out of the bytes of a color buffer drawn over the same memory, see Performance on the GPU. The runtime compiles it with naga. |
+| `zakuro/crates/zakuro-gpu/shaders/recast.comp` | 109 | The compute shader that makes a depth buffer out of the bytes of a color buffer drawn over the same memory, tiled or in plain rows, see Performance on the GPU. The runtime compiles it with naga. |
+| `zakuro/crates/zakuro-gpu/shaders/uncast.comp` | 99 | The compute shader that makes a color buffer, tiled or in plain rows, out of the bytes of a depth buffer drawn over the same memory, the other way from `recast.comp`, see Cutscenes. |
 | `zakuro/crates/zakuro-core/src/scenes.rs` | 204 | Finds the scene from the markers that the GPU sees: which scene shows, the end of a battle, the positions of the markers, and the unit selection. |
 | `zakuro/crates/zakuro/src/banners.rs` | 276 | Reads the text of the FE3H banners (names, HP, weapon, stats) from the bottom screen. |
 | `zakuro/crates/zakuro/src/console.rs` | 100 | The optional console window with the log of Zakuro (Settings, System). |
@@ -1011,6 +1012,19 @@ From `patches/zakuro-0005-gpu-performance.patch`. Fire Emblem Echoes uses the sa
 - `zakuro/crates/zakuro/src/settings.rs`: Added `Settings::late_reads`, on by default.
 - `zakuro/crates/zakuro/src/menus.rs`: The setting Read GPU results a frame late, in `fn graphics_tab`.
 - `zakuro/crates/zakuro/src/lib.rs`: `fn App::config` and `fn App::apply_settings` pass the setting on. Original mode turns it off.
+
+## Cutscenes
+
+From `patches/zakuro-0006-cutscene-performance.patch`. The anime cutscenes of Echoes are Mobiclip videos that the game decodes on its CPU, while it draws the same passes as in 3D under them. They ran at about 28 console frames a second, and at about 60 to 64 with these changes, in a test without a window at 3x. They change these items, which the lists above already name:
+
+- `zakuro/crates/zakuro-core/src/lib.rs`: Added `const MOST_PAST_THE_BUDGET`, and changed `fn System::run_recompiled`. A block of recompiled code that does not fit in what is left of the budget runs whole, up to 16384 instructions past the budget, instead of in the interpreter up to the next place the code can be entered. The video decoder of Echoes has a block of 824 instructions, which the interpreter ran about 50 times a frame, 1.2% of the instructions and about a third of the time of a cutscene.
+- `zakuro/crates/zakuro-gpu/src/raster/hardware.rs`:
+  - Added `enum Plan`, `fn Hardware::plan`, and changed `fn Hardware::surface_rows`. Every surface drawn over the memory of one being looked up comes to it on the GPU, one after the other, when each one can, and they all come down through guest memory otherwise. `fn Hardware::recast_plan` and `fn Hardware::uncast_plan` take the batch, whose surfaces do not count as drawn over the rows they change.
+  - Added `struct Uncast`, `fn Hardware::uncast_plan`, `fn Hardware::uncast`, `fn Hardware::uncast_into` and `fn Hardware::uncast_pipeline`. An RGBA8 color buffer over memory that a D24 or D24S8 depth buffer drew is made from the bytes of the depth on the GPU, with `shaders/uncast.comp`. The bytes the depth buffer drew past the color buffer move to a color buffer in plain rows, which holds any run of bytes.
+  - Changed `fn Hardware::recast_plan` and `fn Hardware::recast`. A color buffer in plain rows goes into a depth buffer too, whole.
+  - Added `fn Hardware::tile_source`, `fn Hardware::holds_tiles` and `fn Hardware::copy_tiles`, and changed `fn Hardware::covers` and `fn Hardware::copy_texture`. An RGBA8 texture without smaller levels that is a run of whole tiles of a buffer the GPU drew, but not rows of it, is copied from the buffer on the GPU. Echoes reads 32 by 64 pixels in the middle of a buffer 128 pixels across, for the blur of its scenes, and the GPU had to write the buffer back first.
+- `zakuro/crates/zakuro-gpu/src/raster.rs`: `fn rasterize` asks `holds_tiles` for a texture without smaller levels. Added the tests `a_color_buffer_over_a_drawn_depth_buffer_is_made_from_its_bytes_and_back` and `a_texture_of_tiles_of_a_drawn_buffer_samples_like_memory`.
+- `zakuro/crates/zakuro-gpu/src/shader/glsl.rs`: The test `the_recast_shaders_compile` compiles both shaders.
 
 ## Data and build files
 
