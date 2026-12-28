@@ -4,7 +4,6 @@
 pub mod camera;
 pub mod cheats;
 pub mod enhancements;
-pub mod feet;
 pub mod game_ui;
 pub mod cro;
 pub mod download_play;
@@ -265,6 +264,8 @@ pub struct System {
     pub profile: Option<BTreeMap<(ThreadId, u32), u64>>,
     /// steps since the profiler last looked.
     profile_skip: u32,
+    /// the thread and the place of the step the profiler last looked at, and the instructions run before it, which the step's instructions weigh once it is over.
+    profile_pending: Option<(ThreadId, u32, u64)>,
 
     /// loops that change nothing, which the interpreter skips past.
     pub idle: idle::IdleLoops,
@@ -352,6 +353,7 @@ impl System {
             next_preempt: PREEMPT_INTERVAL,
             profile: None,
             profile_skip: 0,
+            profile_pending: None,
             idle,
             recompiled: None,
             hints: None,
@@ -711,18 +713,24 @@ impl System {
     }
 
     fn sample(&mut self) {
+        // a step of the interpreter runs one instruction and a step of the
+        // recompiled code runs many, so a sample weighs the instructions its
+        // step ran, counted once the next step starts, and the profile tells
+        // where the instructions go rather than where the steps go
+        let ran = self.interpreted_instructions + self.recompiled_instructions;
+        if let Some((id, pc, before)) = self.profile_pending.take() {
+            if let Some(profile) = &mut self.profile {
+                *profile.entry((id, pc)).or_insert(0) += ran.saturating_sub(before).max(1);
+            }
+        }
         // one step in so many, a prime so it does not beat in step with a
         // loop, keeps a profile from slowing the run down
         self.profile_skip = self.profile_skip.wrapping_add(1);
         if !self.profile_skip.is_multiple_of(61) {
             return;
         }
-        let Some(id) = self.kernel.current_thread else {
-            return;
-        };
-        let pc = self.cpu.regs[15];
-        if let Some(profile) = &mut self.profile {
-            *profile.entry((id, pc)).or_insert(0) += 1;
+        if let Some(id) = self.kernel.current_thread {
+            self.profile_pending = Some((id, self.cpu.regs[15], ran));
         }
     }
 
