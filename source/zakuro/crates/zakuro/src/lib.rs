@@ -804,6 +804,8 @@ impl App {
             bloom: self.settings.bloom || self.settings.original,
             // Original mode filters textures as the console does, without anisotropy.
             anisotropy: if self.settings.original { 1 } else { self.settings.anisotropy },
+            // Original mode waits for the GPU, as the console does.
+            late_reads: self.settings.late_reads && !self.settings.original,
             enhancements: self
                 .settings
                 .enhancements
@@ -1158,6 +1160,11 @@ impl App {
             if game.system.gpu.blooms() != bloom {
                 game.system.gpu.set_bloom(bloom);
                 log::info!("bloom {}", if bloom { "on" } else { "off" });
+            }
+            let late_reads = self.settings.late_reads && !self.settings.original;
+            if game.system.gpu.draws_on_gpu() && game.system.gpu.late_reads() != late_reads {
+                game.system.gpu.set_late_reads(late_reads);
+                log::info!("the CPU reads what the GPU drew {}", if late_reads { "a frame late" } else { "at once" });
             }
             let anisotropy = if self.settings.original { 1 } else { self.settings.anisotropy };
             if game.system.gpu.draws_on_gpu() && game.system.config.anisotropy != anisotropy {
