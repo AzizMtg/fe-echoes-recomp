@@ -1,6 +1,6 @@
 # What this project adds to Zakuro and 3dsrecomp
 
-This list separates the code of the project from the code of Zakuro and 3dsrecomp. Paths start at the two folders that the build steps of the README make: `zakuro/` (Zakuro at `80d78be`) and `3dsrecomp/` (3dsrecomp at `9db0d8b`), both with the patches of the project applied. The parts marked as the feet mod come from `mods/feet/zakuro-feet.patch`. Everything else comes from `patches/`. `source/` holds the same files.
+This list separates the code of the project from the code of Zakuro and 3dsrecomp. Paths start at the two folders that the build steps of the README make: `zakuro/` (Zakuro at `80d78be`) and `3dsrecomp/` (3dsrecomp at `9db0d8b`), both with the patches of the project applied. Everything comes from `patches/`. `source/` holds the same files.
 
 ## Files the project adds
 
@@ -28,11 +28,6 @@ This list separates the code of the project from the code of Zakuro and 3dsrecom
 | `zakuro/crates/zakuro/src/sounds.rs` | 390 | Reads the sounds that the bottom screen plays when it opens and closes, from the sound archive of the game. |
 | `zakuro/crates/zakuro/src/theme.rs` | 463 | The look of the launcher: colors, fonts, window frames, tabs and buttons. |
 | `zakuro/crates/zakuro/src/update.rs` | 227 | Update Launcher. It finds the latest release on GitHub, downloads it and puts it in place of the running launcher. |
-| `zakuro/crates/zakuro-core/src/feet.rs` | 271 | The hook of the feet mod that runs every frame. It turns each foot so that the foot rests flat on the ground. (feet mod) |
-| `zakuro/crates/zakuro/src/feet/foot.rs` | 1415 | Builds the feet for one body model and writes the changed model. (feet mod) |
-| `zakuro/crates/zakuro/src/feet/formats.rs` | 289 | The formats of the game that the builder reads and writes: CGFX dictionaries and ETC1 textures. (feet mod) |
-| `zakuro/crates/zakuro/src/feet/mod.rs` | 135 | The build step of the feet mod. It runs the builder over every body model of the game. (feet mod) |
-| `zakuro/crates/zakuro/src/feet/model.rs` | 183 | Reads the skeleton, the vertices and the submeshes of a CGFX model. (feet mod) |
 
 ## Changes inside the files of Zakuro
 
@@ -139,7 +134,6 @@ Its imports change too.
 
 Added:
 
-- `mod feet` (feet mod)
 - `mod game_ui`
 - `mod scenes`
 - `const ANY_GAME`
@@ -186,15 +180,10 @@ Its imports change too.
 
 ### `zakuro/crates/zakuro-core/src/loader.rs`
 
-Added:
-
-- `fn add_game_hooks` (feet mod)
-
 Changed:
 
-- `fn load` (partly the feet mod)
-- `fn swap_recompiled` (partly the feet mod)
-- `code outside any item` (feet mod)
+- `fn load`
+- `fn swap_recompiled`
 - `fn map_code`
 - `fn tests::a_game_has_the_enhancements_for_its_build`
 
@@ -239,24 +228,6 @@ Removed:
 
 Its imports change too.
 
-### `zakuro/crates/zakuro-core/src/recompiled.rs`
-
-Added:
-
-- `type Hook` (feet mod)
-- `enum AfterHook` (feet mod)
-- `fn hooked` (feet mod)
-- `fn return_to_caller` (feet mod)
-- `fn Library::hook` (feet mod)
-
-Changed:
-
-- `struct Library` (feet mod)
-- `code outside any item` (feet mod)
-- `impl Library` (feet mod)
-- `fn Library::new` (feet mod)
-- `fn Library::lookup` (feet mod)
-
 ### `zakuro/crates/zakuro-fs/src/layered.rs`
 
 Added:
@@ -277,14 +248,27 @@ Added:
 
 - `fn Dlc::check_readable`
 - `fn addon_tests::dlc_encrypted_inside_is_refused`
+- `fn addon_tests::a_game_in_the_clear_but_flagged_as_encrypted_is_read` (from `patches/zakuro-0002-dumps-flagged-encrypted.patch`)
 
 Changed:
 
 - `impl Dlc`
 - `fn Dlc::load`
+- `fn Dlc::check_readable` (from `patches/zakuro-0002-dumps-flagged-encrypted.patch`: it asks `NcchHeader::readable`)
+- `fn Dlc::romfs` (from `patches/zakuro-0002-dumps-flagged-encrypted.patch`)
 - `impl Title`
 - `fn Title::lay_mods`
+- `fn Title::from_image` (from `patches/zakuro-0002-dumps-flagged-encrypted.patch`: it reads a dump flagged as encrypted whose contents are in the clear, and logs it)
 - `mod addon_tests`
+
+### `zakuro/crates/zakuro-fs/src/ncch.rs`
+
+From `patches/zakuro-0002-dumps-flagged-encrypted.patch`.
+
+Added:
+
+- `fn NcchHeader::readable`
+- `fn NcchHeader::contents_in_the_clear`
 
 ### `zakuro/crates/zakuro-gpu/src/backend/gl.rs`
 
@@ -695,7 +679,6 @@ Added:
 - `mod banners`
 - `mod console`
 - `mod downloads`
-- `mod feet` (feet mod)
 - `mod hdtext`
 - `mod lz`
 - `mod overlays`
@@ -850,7 +833,6 @@ Added:
 - `struct ModStep`
 - `impl ModStep`
 - `fn ModStep::folder_in`
-- `const MOD_STEPS` (feet mod)
 - `fn ModStep::lacks_downloads`
 - `fn ModStep::installed`
 - `fn ModStep::downloads`
@@ -969,7 +951,49 @@ Changed:
 - `fn archive`
 - `fn tests::objects_link_however_long_their_paths_are`
 
+### `3dsrecomp/src/main.rs`
+
+From `patches/3dsrecomp-0004-port-build-fix.patch`. The build fixes gave `compile::objects` a test for cancelling, and the `port` command now passes one that never cancels, so the `3dsrecomp` program builds again.
+
+Changed:
+
+- `fn port`
+
+### `3dsrecomp/src/rom.rs`
+
+From `patches/3dsrecomp-0005-dumps-flagged-encrypted.patch`.
+
+Added:
+
+- `fn in_the_clear`
+- `fn tests::a_dump_in_the_clear_but_flagged_as_encrypted_is_read`
+
+Changed:
+
+- `fn Title::load`: it reads a dump flagged as encrypted whose contents are in the clear, and says so.
+
+## Changes for Fire Emblem Echoes
+
+From `patches/zakuro-0003-echoes-launcher.patch` and `patches/3dsrecomp-0006-echoes-hints.patch`. They change these items, which the lists above already name:
+
+- `zakuro/crates/zakuro/src/update.rs`: `const RELEASE` starts again at `v0.1.0`, and `const LATEST` asks for the releases of this repository. The test of the release names uses the name of the Echoes launcher.
+- `zakuro/crates/zakuro/src/settings.rs`: `const Language::IN_THE_GAME` holds the six languages of the European release of Echoes, with Dutch.
+- `zakuro/crates/zakuro/src/menus.rs`: The hints of `fn system_tab` and `fn graphics_tab` name Echoes.
+- `zakuro/crates/zakuro-core/src/game_ui.rs`: Added `const FIRE_EMBLEM_ECHOES`, the program id of the European release of Echoes. The game has no description of its screens yet.
+- `3dsrecomp/hints.txt`: The section for Fire Emblem Echoes (EUR), where 3dsrecomp starts functions, from a first run of the game.
+
+## Profiling
+
+From `patches/zakuro-0004-profiling.patch`. They change these items, which the lists above already name or which belong to Zakuro:
+
+- `zakuro/crates/zakuro/src/lib.rs`: Added `struct ProfileCounts`, `fn ProfileCounts::of` and `fn Running::log_profile`, and changed `struct Running`, `fn Running::new` and `fn Running::count_frame`. With `--profile`, the launcher writes the frame rate, the console frames, the draws, the instructions, the time of the GPU work and the hottest code to the log every ten seconds, each report for the ten seconds before it.
+- `zakuro/crates/zakuro-core/src/lib.rs`: Changed `struct System`, `fn System::new` and `fn System::sample`. A sample of the profiler weighs the instructions that its step ran, so that the profile tells where the instructions go. A step of the interpreter runs one instruction and a step of the recompiled code many, and a sample of each counted the same before.
+- `zakuro/crates/zakuro-core/examples/boot.rs`: Changed `fn main`. `ZAKURO_REPORT_EVERY=<frames>` prints the same reports in a run without a window.
+
 ## Data and build files
+
+- `.gitattributes`: The patches keep their line endings on checkout, so that they apply on Windows too.
+- `tools/env.sh`: On Windows, Rust links with its own MinGW libraries.
 
 - `zakuro/Cargo.toml`: The ABI crate of 3dsrecomp, taken from the 3dsrecomp folder beside Zakuro.
 - `zakuro/crates/zakuro-core/src/enhancements.txt`: The section for Fire Emblem: Awakening (EUR): 16:9, Smooth map sprites and Faster battles, with the Speed setting.

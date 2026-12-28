@@ -1142,7 +1142,7 @@ fn system_tab(ui: &mut egui::Ui, settings: &mut Settings, actions: &mut Vec<Acti
             };
         });
     });
-    theme::hint(ui, "Game is the file of Fire Emblem Awakening (.3ds or .cci). DLC is the DLC file of the game (.cia), if you have one. The game uses the DLC from the next time that it starts.");
+    theme::hint(ui, "Game is the file of Fire Emblem Echoes: Shadows of Valentia (.3ds or .cci). DLC is the DLC file of the game (.cia), if you have one. The game uses the DLC from the next time that it starts.");
     ui.add_space(8.0);
     theme::commands(ui, |ui| {
         theme::row(ui, |ui| {
@@ -1152,7 +1152,7 @@ fn system_tab(ui: &mut egui::Ui, settings: &mut Settings, actions: &mut Vec<Acti
                 }
             })
             .response
-            .on_hover_text("This is the system language of the console. Fire Emblem Awakening shows its text in this language.");
+            .on_hover_text("This is the system language of the console. Fire Emblem Echoes shows its text in this language.");
         });
         theme::row(ui, |ui| {
             ui.checkbox(&mut settings.show_console, "Show the console")
@@ -1251,7 +1251,7 @@ fn graphics_tab(ui: &mut egui::Ui, settings: &mut Settings) {
         });
         theme::row(ui, |ui| {
             ui.add_enabled(free, egui::Checkbox::new(&mut settings.texture_packs, "Texture packs"))
-                .on_hover_text("Uses a texture pack made for Fire Emblem Awakening on Citra or Azahar. Put the pack in the textures folder inside the mods folder of the game.");
+                .on_hover_text("Uses a texture pack made for the game on Citra or Azahar. Put the pack in the textures folder inside the mods folder of the game.");
         });
         theme::row(ui, |ui| {
             ui.add_enabled_ui(free, |ui| {
