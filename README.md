@@ -21,6 +21,11 @@ The project is at its start.
   window, 99.95% of the instructions that it ran came from the recompiled
   code, and the frames took 11.7 ms in the median, under the 16.7 ms of a
   60th of a second.
+- In a test without a window from a saved state of the 3D scene behind the
+  title menu, at 3x on a laptop with an RTX 3050 Ti, the game ran at about 70
+  console frames a second, where full speed is 60. Before the changes of
+  `zakuro-0005-gpu-performance.patch`, it ran at 40 to 50. Other scenes have
+  not been measured yet. See Speed below.
 - Nobody has played it through yet. Expect bugs.
 - The features of the Awakening project that follow the screens of the game
   (the battle UI styles, the bottom screen over the top screen in battles),
@@ -52,6 +57,20 @@ tells. Then:
    no C compiler, the launcher offers to download one.
 4. Click Play.
 
+### Speed
+
+Echoes reads back parts of what it draws, for the glow and other effects, and
+the console waits for its GPU each time. The setting Read GPU results a frame
+late, in Settings, Graphics, has the game read what the GPU drew a frame
+before instead, so the GPU and the CPU work at the same time. It is on by
+default. These effects can then lag one frame behind. If something looks
+wrong, turn it off. Original mode turns it off too.
+
+Zakuro also moves buffers that Echoes reuses as other buffers each frame on the
+GPU, without going through the memory of the console. This gives the same
+picture as before at 1x and keeps the detail at higher scales.
+`ZAKURO_GPU_RESHAPE=0` turns it off, to compare.
+
 The keyboard, the mouse and most controllers work. The mouse acts as the
 touch screen. Esc opens the menu, with the settings, the cheats and the save
 states.
@@ -79,6 +98,7 @@ git -C zakuro apply ../patches/zakuro-local-changes.patch
 git -C zakuro apply ../patches/zakuro-0002-dumps-flagged-encrypted.patch
 git -C zakuro apply ../patches/zakuro-0003-echoes-launcher.patch
 git -C zakuro apply ../patches/zakuro-0004-profiling.patch
+git -C zakuro apply ../patches/zakuro-0005-gpu-performance.patch
 (cd zakuro && cargo build --release -p zakuro)
 ```
 
@@ -107,7 +127,9 @@ work took, the share of interpreted code, and the hottest code of the game:
 ```
 
 The headless runner of Zakuro reports the same every so many frames with
-`ZAKURO_REPORT_EVERY`, and the hottest code with `ZAKURO_PROFILE=1`:
+`ZAKURO_REPORT_EVERY`, and the hottest code with `ZAKURO_PROFILE=1`.
+`ZAKURO_LATE_READS=1` turns on the late reads there, and `ZAKURO_PRESENT=direct`
+keeps the screens on the GPU, as the launcher does:
 
 ```bash
 (cd zakuro && ZAKURO_FIND_RECOMPILED=1 ZAKURO_RASTERIZER=hardware ZAKURO_REPORT_EVERY=600 ZAKURO_PROFILE=1 cargo run --release -p zakuro-core --example boot -- ../game.3ds 6000)

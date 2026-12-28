@@ -7,6 +7,7 @@ This list separates the code of the project from the code of Zakuro and 3dsrecom
 | File | Lines | What it holds |
 |---|---|---|
 | `zakuro/crates/zakuro-core/src/game_ui.rs` | 227 | The screen data of Awakening. These are the markers that tell its scenes apart, and the rectangles of the battle panels, the battle buttons, the FE3H banners, and the pieces of the title screen and the world map. |
+| `zakuro/crates/zakuro-gpu/shaders/recast.comp` | 103 | The compute shader that makes a depth buffer out of the bytes of a color buffer drawn over the same memory, see Performance on the GPU. The runtime compiles it with naga. |
 | `zakuro/crates/zakuro-core/src/scenes.rs` | 204 | Finds the scene from the markers that the GPU sees: which scene shows, the end of a battle, the positions of the markers, and the unit selection. |
 | `zakuro/crates/zakuro/src/banners.rs` | 276 | Reads the text of the FE3H banners (names, HP, weapon, stats) from the bottom screen. |
 | `zakuro/crates/zakuro/src/console.rs` | 100 | The optional console window with the log of Zakuro (Settings, System). |
@@ -989,6 +990,27 @@ From `patches/zakuro-0004-profiling.patch`. They change these items, which the l
 - `zakuro/crates/zakuro/src/lib.rs`: Added `struct ProfileCounts`, `fn ProfileCounts::of` and `fn Running::log_profile`, and changed `struct Running`, `fn Running::new` and `fn Running::count_frame`. With `--profile`, the launcher writes the frame rate, the console frames, the draws, the instructions, the time of the GPU work and the hottest code to the log every ten seconds, each report for the ten seconds before it.
 - `zakuro/crates/zakuro-core/src/lib.rs`: Changed `struct System`, `fn System::new` and `fn System::sample`. A sample of the profiler weighs the instructions that its step ran, so that the profile tells where the instructions go. A step of the interpreter runs one instruction and a step of the recompiled code many, and a sample of each counted the same before.
 - `zakuro/crates/zakuro-core/examples/boot.rs`: Changed `fn main`. `ZAKURO_REPORT_EVERY=<frames>` prints the same reports in a run without a window.
+
+## Performance on the GPU
+
+From `patches/zakuro-0005-gpu-performance.patch`. Fire Emblem Echoes uses the same memory as buffers of other widths and kinds from one pass to the next, and its CPU reads parts of what the GPU drew. Each of these had Zakuro wait for the GPU, which kept the 3D scenes and the cutscenes under full speed. They change these items, which the lists above already name or which belong to Zakuro:
+
+- `zakuro/crates/zakuro-gpu/src/raster/hardware.rs`:
+  - Added `struct Reshape`, `fn reshapes`, `fn Hardware::reshape_plan` and `fn Hardware::reshape`. When a buffer is used over memory that a buffer of the same kind and tiling drew, the rows move between their images on the GPU, as whole rows of tiles, instead of going to guest memory and back. Memory there must be unchanged since the image last matched it. At scales above 1, the rows keep their resolution. `ZAKURO_GPU_RESHAPE=0` turns this off, along with the next item.
+  - Added `struct Recast`, `fn Hardware::recast_plan`, `fn Hardware::recast`, `fn Hardware::recast_pipeline` and `fn Hardware::recast_words`. A D24 or D24S8 depth buffer over memory that an RGBA8 color buffer drew is made from the bytes of the color on the GPU, with `shaders/recast.comp`. The bytes the color did not draw keep what the depth buffer had. The rows of the color buffer past the depth buffer move to a color buffer of their own, so that no two buffers hold the same bytes drawn. A GPU without 24-bit depth formats writes the buffer back as before.
+  - Added `struct LateCopy`, `const LATE_FOR`, `fn Hardware::set_late_reads`, `fn Hardware::late_reads`, `fn Hardware::sync_read`, `fn Hardware::read_late`, `fn Hardware::record_late` and `fn Hardware::finished`, and changed `struct Surface`, `fn Hardware::sync_depth`, `fn Hardware::sync_where`, `fn Hardware::rescale` and `impl Drop for Hardware`. With late reads, a read of the CPU of what the GPU drew takes the copy made at the read before, a frame old, instead of waiting for the GPU. The batch then goes to the GPU at once, so that the GPU draws while the CPU goes on. A copy older than 100 ms is not taken. Writes, save states and the draws themselves always wait for what the GPU drew.
+  - Added `fn Hardware::holds_now`. After a batch is submitted, a texture of rows that a fill cleared of a buffer still comes from the GPU when memory there is unchanged.
+  - Added `fn Hardware::find_or_make`, which `fn Hardware::surface_rows` was doing inline.
+  - Added `const UNMORTON`, `fn each_pixel`, `fn encode_color`, `fn encode_depth` and `fn decode_color`, and changed `fn Hardware::upload` and `fn Hardware::store`. The pixels go to and from guest memory on several threads, a band of 8 rows each, and `store` compares memory with the shadow 64 bytes at a time.
+- `zakuro/crates/zakuro-gpu/src/raster.rs`: `fn rasterize` asks `holds_now`. Added the tests `a_narrower_buffer_over_drawn_rows_takes_them_on_the_gpu` and `a_depth_buffer_over_a_drawn_color_buffer_is_made_from_its_bytes`.
+- `zakuro/crates/zakuro-gpu/src/shader/glsl.rs`: Added `fn compile_compute` and `fn compile_stage`, so that the runtime compiles `recast.comp`. Added the test `the_recast_shader_compiles`.
+- `zakuro/crates/zakuro-gpu/src/lib.rs`: Added `fn Gpu::set_late_reads`, `fn Gpu::late_reads` and `fn Gpu::sync_memory_read`. Display transfers and texture copies that the CPU does read their input through `sync_memory_read`.
+- `zakuro/crates/zakuro-core/src/lib.rs`: Added `Config::late_reads`.
+- `zakuro/crates/zakuro-core/src/loader.rs`: `fn load` turns late reads on when the configuration asks for them.
+- `zakuro/crates/zakuro-core/examples/boot.rs`: `ZAKURO_LATE_READS=1` turns late reads on.
+- `zakuro/crates/zakuro/src/settings.rs`: Added `Settings::late_reads`, on by default.
+- `zakuro/crates/zakuro/src/menus.rs`: The setting Read GPU results a frame late, in `fn graphics_tab`.
+- `zakuro/crates/zakuro/src/lib.rs`: `fn App::config` and `fn App::apply_settings` pass the setting on. Original mode turns it off.
 
 ## Data and build files
 

@@ -88,6 +88,8 @@ pub struct Config {
     pub bloom: bool,
     /// How many samples anisotropic filtering takes on the GPU of the host, 1 for none.
     pub anisotropy: u32,
+    /// Have the CPU's reads of what the GPU of the host drew take what it drew a frame before, rather than wait for the GPU, see Gpu::set_late_reads.
+    pub late_reads: bool,
     /// the console owner's name, up to ten characters, which titles show
     /// and local wireless tells others.
     pub username: String,
@@ -130,6 +132,7 @@ impl Default for Config {
             interpolate: false,
             bloom: true,
             anisotropy: 1,
+            late_reads: false,
             username: "Zakuro".into(),
             console_id: 0x5A4B_0000_0000_0001,
             dlp_child: None,

@@ -57,6 +57,8 @@ fn main() {
         bloom: std::env::var("ZAKURO_BLOOM").map_or(true, |v| v != "0"),
         // ZAKURO_ANISOTROPY=16 filters textures seen at an angle with up to 16 samples.
         anisotropy: std::env::var("ZAKURO_ANISOTROPY").ok().and_then(|v| v.parse().ok()).unwrap_or(1),
+        // ZAKURO_LATE_READS=1 has the CPU read what the GPU drew a frame late, without waiting for the GPU.
+        late_reads: std::env::var("ZAKURO_LATE_READS").is_ok_and(|v| v != "0"),
         skip_idle_loops: std::env::var("ZAKURO_IDLE").map_or(true, |v| v != "0"),
         // ZAKURO_3D=0.5 is where the 3D slider is, the right eye's picture
         // saved with the screens when the game draws one

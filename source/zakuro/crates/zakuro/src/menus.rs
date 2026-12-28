@@ -1271,6 +1271,10 @@ fn graphics_tab(ui: &mut egui::Ui, settings: &mut Settings) {
                 .on_hover_text("Draws the soft glow that the game adds around bright parts of the 3D scenes. When it is off, the picture is slightly sharper and darker.");
         });
         theme::row(ui, |ui| {
+            ui.add_enabled(free, egui::Checkbox::new(&mut settings.late_reads, "Read GPU results a frame late"))
+                .on_hover_text("The game reads back parts of what it draws, for effects such as the glow and the lens flares. When this is on, it reads what the GPU drew a frame before instead of waiting for the GPU, so the 3D scenes and cutscenes run faster. These effects can then lag one frame behind. Turn it off if something looks wrong.");
+        });
+        theme::row(ui, |ui| {
             ui.add_enabled(free && interpolates, egui::Checkbox::new(&mut settings.frame_interpolation, "Frame interpolation"))
                 .on_hover_text("Adds a generated frame between each pair of frames. The battles and cutscenes run at 30 frames per second, and this shows them at 60. This adds one frame of delay. It requires the Vulkan presenter.");
         });
